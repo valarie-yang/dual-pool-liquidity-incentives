@@ -1,0 +1,7 @@
+{
+  "name": "dual-pool-liquidity-incentives",
+  "private": true,
+  "dependencies": { "@openzeppelin/contracts": "5.1.0" },
+  "devDependencies": { "forge-std": "https://codeload.github.com/foundry-rs/forge-std/tar.gz/refs/tags/v1.9.7" },
+  "scripts": { "test": "forge test" }
+}

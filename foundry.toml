@@ -1,0 +1,16 @@
+[profile.default]
+src = "src"
+test = "test"
+solc_version = "0.8.28"
+optimizer = true
+optimizer_runs = 200
+libs = ["node_modules"]
+remappings = ["@openzeppelin/=node_modules/@openzeppelin/", "forge-std/=node_modules/forge-std/src/"]
+
+[fuzz]
+runs = 256
+
+[invariant]
+runs = 64
+depth = 64
+fail_on_revert = true
