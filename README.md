@@ -2,6 +2,7 @@
 
 | Version | Date | Changes |
 |---|---|---|
+| V1.5 | 2027-01-01 | Record implementation, test results and mainnet fork reproduction steps. |
 | V1.4 | 2026-12-27 | Align permissions, reward attribution, reconciliation and acceptance cases. |
 | V1.3 | 2026-12-26 | Specify eligibility, custody, settlement, recovery and deterministic acceptance cases. |
 | V1.2 | 2026-12-20 | Add settlement examples, receiver checks and cross-pool reconciliation |
@@ -13,7 +14,7 @@
 
 Dual-Pool Liquidity Incentives (DLI) funds concurrent rewards for ERC-20 LP holders and Uniswap V3 position owners. A single contract holds the assets. Independent pool ledgers let providers participate, withdraw and claim on different schedules.
 
-**Status** · [Product specification](产品设计.md). Implementation, tests and deployment are pending.
+**Status** · [Product specification](产品设计.md). Implemented and tested locally and on a mainnet fork. No independent audit or production deployment.
 
 ## 2. Deployment and campaign parameters
 
@@ -263,9 +264,43 @@ The NFT pool stays empty in this trace. Recover 12,960 RWD separately. After bot
 
 ## 8. Delivery and operations
 
-Target Solidity 0.8.28, OpenZeppelin Contracts 5.1.0 and Foundry. Keep the main implementation and minimal market interfaces in `src/DualPoolLiquidityIncentives.sol`. Organize tests in `test/DualPoolLiquidityIncentives.t.sol`. Pin toolchain and dependencies, include configuration and record the tested commit.
+[Tested source](https://github.com/valarie-yang/dual-pool-liquidity-incentives/commit/27f3f4591eed4f1bdba892e5d5494a203359362c) · Forge 1.8.6, Solidity 0.8.28, OpenZeppelin Contracts 5.1.0 and forge-std 1.9.7.
 
-Run unit, fuzz and invariant suites with `forge test`. Run F01 against an archive RPC with a pinned block. Publish commands, counts, gas reports, deployment bindings and an execution trace. A mock run cannot satisfy F01.
+Install dependencies with Node.js and npm. Set `MAINNET_RPC_URL` to an Ethereum archive endpoint in the shell for the full run. Without it, F01 skips. Offline runs require a cached Solidity compiler.
+
+```sh
+npm ci --ignore-scripts
+forge fmt --check
+forge test --no-storage-caching --fuzz-seed 0x42
+forge test --offline --no-match-test test_F01 --gas-report --fuzz-seed 0x42
+forge test --offline --match-test test_T08_LPTrace -vvvv
+```
+
+**Verification.** Six suites, 31 tests passed, 0 failed, 0 skipped with F01 enabled. This includes 256 staggered deposit cases and 64 invariant runs of 64 calls each. Without an RPC, 30 passed and F01 skipped. Section 7 remains the acceptance specification.
+
+**Fork bindings.** F01 uses Ethereum block 24,000,000 with local LP and RWD fixtures. The test mints a USDC/WETH position, increases liquidity, executes swaps in both directions and checks that the NFT recipient can collect both assets after withdrawal.
+
+| Binding | Address |
+|---|---|
+| V3 factory | `0x1F98431c8aD98523631AE4a59f267346ea31F984` |
+| Position manager | `0xC36442b4a4522E871399CD717aBDD847Ab11FE88` |
+| USDC/WETH 0.30% | `0x8ad599c3A0ff1De082011EFDDc58f1908eb6e6D8` |
+| USDC | `0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48` |
+| WETH | `0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2` |
+
+**LP trace.** Starting budgets are 25,920 and 12,960 RWD. Alice and Bob each stake 100 LP at different times and withdraw all principal. Recovery returns 25,890 and 12,960 RWD. Alice directs 15 RWD to Carol. The remaining 15 RWD backs Bob’s claim.
+
+**Local gas report.** These results include reverting paths and exclude F01. They describe the test workload only.
+
+| Call | Median gas | Max gas | Calls |
+|---|---:|---:|---:|
+| startCampaign | 258390 | 295463 | 322 |
+| stakeFT | 142232 | 179745 | 1349 |
+| withdrawFT | 117835 | 186247 | 591 |
+| stakeNFT | 203945 | 238647 | 632 |
+| withdrawNFT | 147808 | 265015 | 521 |
+| claim | 117696 | 223169 | 1137 |
+| recoverUnallocated | 92003 | 111988 | 43 |
 
 Monitor custody coverage, unresolved withdrawals, paused duration and reward balances. On reconciliation failure, the Guardian pauses admission. Reconcile confirmed logs against on-chain state and test exits before Admin resumes.
 
